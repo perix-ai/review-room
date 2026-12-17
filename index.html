@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><title>项目评审</title>
+<style>*{box-sizing:border-box}body{background:#f3f7fa;margin:0;color:#153b5b;display:grid;place-items:center;min-height:100dvh;font:16px/1.6 system-ui}main{width:min(400px,90%);padding:30px}h1{font-size:26px}b{font-size:13px;letter-spacing:.1em;color:#128485}input,button{font:inherit;border:1px solid #c4d6dd;border-radius:6px;padding:10px}input{width:100%}button{margin:12px 0;border:none;background:#075593;color:white;cursor:pointer}</style></head>
+<body><main><b>项目评审</b><h1 id="hint">正在打开资料…</h1><form hidden><label>粘贴完整的邀请链接<input autocomplete="off" type="password" required></label><button>打开</button></form></main>
+<script>
+(async()=>{
+ const keyName='rr-last', h=document.querySelector('#hint'),form=document.querySelector('form');
+ const valid=v=>/^[0-9a-f]{32}$/.test(v||'');
+ const current=()=>location.hash.slice(1).split(/[/?]/)[0];
+ form.onsubmit=e=>{e.preventDefault();const p=form.querySelector('input').value.trim().split('#').at(-1).split(/[/?]/)[0];if(valid(p)){location.hash=p;location.reload()}else{h.textContent='请检查邀请链接是否完整'}};
+ let key=current();
+ if(!key){try{key=sessionStorage.getItem(keyName)}catch{}}
+ if(!valid(key)){h.textContent='打开邀请资料';form.hidden=false;return}
+ if(!location.hash)history.replaceState(null,'','#'+key);
+ const tab=location.hash.split('/')[1]?.split('?')[0];
+ const slot=tab==='plan'?'a':tab==='outline'?'b':'c';
+ try{
+ const res=await fetch('./data/'+slot+'.bin',{cache:'no-cache',credentials:'omit'});
+ if(!res.ok)throw Error();
+ const buf=new Uint8Array(await res.arrayBuffer()),u=new TextEncoder();
+ const k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',u.encode('room-material:'+key)),'AES-GCM',false,['decrypt']);
+ const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12),additionalData:u.encode(slot)},k,buf.slice(12));
+ try{sessionStorage.setItem(keyName,key)}catch{}
+ document.open();document.write(new TextDecoder().decode(html));document.close()
+ }catch(e){h.textContent=e.name==='OperationError'?'邀请链接无效，或已更换':'未能加载资料，请刷新重试';form.hidden=false}
+})()
+</script></body></html>
