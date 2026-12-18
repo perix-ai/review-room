@@ -12,12 +12,14 @@
  if(!valid(key)){h.textContent='打开邀请资料';form.hidden=false;return}
  if(!location.hash)history.replaceState(null,'','#'+key);
  const tab=location.hash.split('/')[1]?.split('?')[0];
- const slot=tab==='plan'?'a':tab==='outline'?'b':'c';
+ const slot=tab==='plan'?'a':tab==='outline'?'b':tab==='previous'?'c':'d';
  try{
  const res=await fetch('./data/'+slot+'.bin',{cache:'no-cache',credentials:'omit'});
  if(!res.ok)throw Error();
  const buf=new Uint8Array(await res.arrayBuffer()),u=new TextEncoder();
- const k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',u.encode('room-material:'+key)),'AES-GCM',false,['decrypt']);
+ const sha=async x=>new Uint8Array(await crypto.subtle.digest('SHA-256',x));
+ const material=slot==='d'?await sha(new Uint8Array([...u.encode('publication-v1:'),...await sha(u.encode('room-feedback-v2:'+key))])):await sha(u.encode('room-material:'+key));
+ const k=await crypto.subtle.importKey('raw',material,'AES-GCM',false,['decrypt']);
  const html=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12),additionalData:u.encode(slot)},k,buf.slice(12));
  try{sessionStorage.setItem(keyName,key)}catch{}
  document.open();document.write(new TextDecoder().decode(html));document.close()
